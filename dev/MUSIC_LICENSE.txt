@@ -1,0 +1,27 @@
+Music in Cozy Town (cozytown/music.mp3)
+
+Track:   "Good Morning"
+Author:  Cakeflaps (published by You're Perfect Studio)
+Source:  https://opengameart.org/content/good-morning
+License: offered under CC0 (also CC-BY 4.0 and OGA-BY 3.0); the game uses it under CC0,
+         which allows commercial use with no attribution required.
+Credit line the author suggests (optional under CC0):
+         "Good Morning by Cakeflaps @ You're Perfect Studio"
+File:    the original OGG was supplied by Artem on 2026-12-13 and converted to MP3 (112 kbps)
+         with ffmpeg; the music itself is unchanged.
+License info was read from the track's OpenGameArt page on 2026-12-13.
+
+----------------------------------------------------------------
+Boss theme (boss.mp3)
+
+Track:    Revenge (Boss Battle)
+Author:   Insydnis
+Source:   https://opengameart.org/content/revenge-boss-battle
+License:  CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+          Commercial use is allowed; credit to the author is required.
+Changes:  Cut to the first 100 seconds with a 3-second fade-out, volume
+          lowered by 7 dB, re-encoded to MP3 112 kbps, file tags removed
+          (13 December 2026). The file was supplied by Artem.
+Credit shown in the game menu (Menu > bottom line):
+  RU: Тема босса: фрагмент Revenge (Boss Battle), Insydnis, OpenGameArt (CC-BY 3.0).
+  EN: Boss theme: excerpt of Revenge (Boss Battle) by Insydnis, OpenGameArt (CC-BY 3.0).

@@ -275,6 +275,9 @@ function sanitize(d){
 // VK passes launch params like vk_app_id in the URL; without them we are outside VK (local testing)
 const IN_VK=!!qs.get('vk_app_id'), VK_MOBILE=/^mobile/.test(qs.get('vk_platform')||'');
 const okSave=d=>d&&d.v===1&&Array.isArray(d.grid)&&d.grid.length===N;
+// the test copy in /dev/ (VK developer mode) keeps its own save, so testing never touches the real one
+const DEV_COPY=/\/dev\/(index\.html)?$/.test(location.pathname);
+const SAVE_KEY=DEV_COPY?'save_dev':'save', LOCAL_KEY=DEV_COPY?'cozytown_dev':'cozytown';
 const P={
   vk:false,b:null,rewardReady:!IN_VK,lastCloud:0,cloudTimer:0,
   cloudOk:false, // no cloud writes until the cloud save has been read, so a failed read never wipes it
@@ -331,13 +334,13 @@ const P={
     }).catch(()=>{toast(t.noAd);fin()});
   },
   readCloud(){
-    return P.b.send('VKWebAppStorageGet',{keys:['save']}).then(d=>{
+    return P.b.send('VKWebAppStorageGet',{keys:[SAVE_KEY]}).then(d=>{
       let cloud=null; try{const k=d&&d.keys&&d.keys[0]; if(k&&k.value) cloud=JSON.parse(k.value)}catch(e){}
       return okSave(cloud)?cloud:null;
     });
   },
   load(){
-    let local=null; try{local=JSON.parse(localStorage.getItem('cozytown')||'null')}catch(e){}
+    let local=null; try{local=JSON.parse(localStorage.getItem(LOCAL_KEY)||'null')}catch(e){}
     if(!okSave(local)) local=null;
     const pick=cloud=>{const d=cloud&&(!local||(cloud.t||0)>(local.t||0))?cloud:local;P.baseT=d?(+d.t||0):0;return d};
     if(!P.vk){P.baseT=local?(+local.t||0):0;return Promise.resolve(local)}
@@ -355,10 +358,10 @@ const P={
   save(now){
     if(!ready) return; // never write before the real save has loaded
     S.t=Date.now();
-    try{localStorage.setItem('cozytown',JSON.stringify(S))}catch(e){}
+    try{localStorage.setItem(LOCAL_KEY,JSON.stringify(S))}catch(e){}
     if(!P.vk||!P.cloudOk) return;
     const since=Date.now()-P.lastCloud;
-    const push=()=>{P.lastCloud=Date.now();clearTimeout(P.cloudTimer);P.cloudTimer=0;P.b.send('VKWebAppStorageSet',{key:'save',value:JSON.stringify(S)}).catch(()=>{})};
+    const push=()=>{P.lastCloud=Date.now();clearTimeout(P.cloudTimer);P.cloudTimer=0;P.b.send('VKWebAppStorageSet',{key:SAVE_KEY,value:JSON.stringify(S)}).catch(()=>{})};
     // at most about once a minute (VK counts API calls per month), sooner only for big moments or when the game is hidden
     if(now&&since>(hidden?1000:10000)) push();
     else if(since>60000) push();
@@ -885,9 +888,11 @@ function adoptCloud(){
 }
 
 /* ---------- the Thing Below: a secret boss ---------- */
-const BOSS_FIRST=180, BOSS_EVERY=480, BOSS_DUR=60, BOSS_EAT_MAX=6, CRACK_START=20, CRACK_END=4, CRACK_N=8;
+const BOSS_FIRST=180, BOSS_STEP=60, BOSS_MAX=480, BOSS_DUR=60, BOSS_EAT_MAX=6, CRACK_START=20, CRACK_END=4, CRACK_N=8;
 // how long it takes to tear the ground and climb out, to sink back when time runs out, and to collapse when beaten
 const RISE=3.6, TEAR=.85, LEAVE=3.0, DIE=2.7;
+// minutes of play until the next visit: 3 before the first, then one more after each fight (4, 5, 6, 7), then every 8
+const bossGap=n=>Math.min(BOSS_MAX,BOSS_FIRST+BOSS_STEP*Math.max(0,n||0));
 const clamp01=x=>x<0?0:x>1?1:x, smooth=x=>{x=clamp01(x);return x*x*(3-2*x)}, easeIn=x=>{x=clamp01(x);return x*x*x};
 // eye spots on the body: x, y (in body radii from the centre), size
 const EYES=[[-.46,-.22,.2],[.44,-.3,.22],[0,-.6,.16],[-.08,.08,.26],[.56,.16,.14],[-.6,.26,.13],[.26,.34,.11],[-.3,-.62,.1],[.26,-.66,.1]];
@@ -1125,7 +1130,7 @@ const Boss={on:false,ph:'',t:0,hp:1,pitO:0,claws:[],str:0,jit:0,eyeForce:null,ti
   place(k,i){if(i>=0&&S.grid[i]===0){S.grid[i]=k;anim[i]=1;return true}const e=empties();if(e.length){const j=e[Math.floor(Math.random()*e.length)];S.grid[j]=k;anim[j]=1;return true}S.coins+=sellVal(k);return false},
   finish(win){
     this.on=false;this.ph='';this.tens=[];this.claws=[];this.pitO=0;this.rise=0;this.jit=0;this.mendPh='wait';BossMus.stop();
-    S.bossT=BOSS_EVERY;S.bossN=(S.bossN||0)+1;S.bossEat=null;
+    S.bossN=(S.bossN||0)+1;S.bossT=bossGap(S.bossN);S.bossEat=null;
     const back=this.eaten;this.eaten=[];this.win=win;this.prize=0;this.lost=null;
     if(win){
       S.bossW=(S.bossW||0)+1;
@@ -1173,7 +1178,7 @@ const Boss={on:false,ph:'',t:0,hp:1,pitO:0,claws:[],str:0,jit:0,eyeForce:null,ti
   restore(){ // a fight cut short by closing the game: give the houses back and let it come again soon
     const was=Array.isArray(S.bossEat);
     if(was&&S.bossEat.length){S.bossEat.forEach(b=>{if(b&&b.k>0&&b.k<=MAXT)this.place(b.k,b.i)})}
-    S.bossEat=null; if(!(S.bossT>15)) S.bossT=15; if(S.bossT>BOSS_EVERY) S.bossT=BOSS_EVERY;
+    S.bossEat=null; if(!(S.bossT>15)) S.bossT=15; if(S.bossT>bossGap(S.bossN)) S.bossT=bossGap(S.bossN); // older saves counted 8 minutes every time
     this.on=false;this.ph='';this.tens=[];this.claws=[];this.eaten=[];this.pitO=0;this.rise=0;this.mendPh=null;this.ck=null;
   },
   draw(dt,T){
