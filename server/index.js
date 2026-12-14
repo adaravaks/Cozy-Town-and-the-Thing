@@ -29,6 +29,8 @@ const ITEMS = {
   set_winter: { price: 15, ru: 'Зимнее оформление', en: 'Winter look' },
   set_autumn: { price: 15, ru: 'Осеннее оформление', en: 'Autumn look' },
   set_thing: { price: 25, ru: 'Ночь Нечто', en: 'Night of the Thing' },
+  // TEMPORARY: a 1-vote item for checking a real purchase end to end (only offered in the /dev/ copy); remove after the check
+  test1: { price: 1, ru: 'Тестовая покупка', en: 'Test purchase' },
 };
 // the next building of the collection, b2..b11 (the TV tower is never sold: a new district is always earned by playing)
 const NAMES = {
