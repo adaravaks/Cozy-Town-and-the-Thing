@@ -120,9 +120,12 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 .oc small .star{width:13px;height:13px}
 .oc.done{background:#ffeaa0;box-shadow:inset 0 0 0 2px #f2b31c,0 2px 0 rgba(43,58,85,.15)}
 .oc.done b{color:#a8650a}
+/* a finished order is all about the button: the picture steps aside so "Collect" fits */
+.oc.done canvas{display:none}
+.oc.done{justify-content:center;padding:3px 6px}
 .oc.new{animation:pop .3s ease-out}
 .oc.glow{animation:glowP 1.2s ease-in-out infinite}
-@media (max-width:359px){.oc .w{display:none}}
+@media (max-width:359px){.oc.done b{font-size:12.5px;letter-spacing:-.2px}}
 /* the bigger cards: workshop, daily gift */
 .card.wide{max-width:420px}
 .card h3{margin:14px 0 6px;font-size:16px;color:#2b3a55}
