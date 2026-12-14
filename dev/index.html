@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Уютный городок... и Нечто</title>
 <style>
@@ -411,37 +412,95 @@ const Snd={ac:null,on:true,out:null,nb:null,
   mute(m){const ac=this.ac;if(!ac)return;if(m)ac.suspend&&ac.suspend();else if(this.on&&!document.hidden&&!adBusy)ac.resume&&ac.resume()}
 };
 
-/* ---------- background music: a ready-made track (see MUSIC_LICENSE.txt) ---------- */
-const Mus={on:true,el:null,started:false,focus:true,missing:false,dt:0,fv:1,
-  init(){if(this.el)return;const a=new Audio();a.loop=true;a.preload='auto';a.volume=.35;a.onerror=()=>{this.missing=true};
-    a.preservesPitch=false;a.mozPreservesPitch=false;a.webkitPreservesPitch=false;a.src='music.mp3';this.el=a},
-  start(){this.init();this.started=true;BossMus.init();BossMus.unlock();this.sync()},
-  set(on){this.on=on;this.sync();BossMus.sync()},
-  // the track fades in whenever it starts again (first tap, after the boss, after an ad or a hidden tab) instead of cutting in
-  sync(){const a=this.el;if(!a||this.missing)return;const want=this.on&&this.started&&!hidden&&!adBusy&&this.focus&&!BossMus.busy();
-    if(want&&a.paused){this.fv=0;this.vol();const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{})}else if(!want&&!a.paused)a.pause()},
-  tick(dt){if(this.fv<1&&this.el&&!this.el.paused){this.fv=Math.min(1,this.fv+dt/1.6);this.vol()}},
-  vol(){try{this.el.volume=Math.max(0,Math.min(1,.35*(1-.5*this.dt)*this.fv))}catch(e){}},
-  // the cozy track slows down and sags in pitch as the monster gets close (x: 0..1)
-  detune(x){const a=this.el;if(!a||this.missing)return;if(Math.abs(x-this.dt)<.01&&!(x===0&&this.dt!==0))return;this.dt=x;
-    try{a.playbackRate=1-.3*x}catch(e){} this.vol()}
+/* ---------- music (see MUSIC_LICENSE.txt): the cozy track, and the boss theme by Insydnis (CC-BY 3.0) ----------
+   Both tracks are fetched once, decoded and played through Web Audio, in their own audio context (so the sound effects
+   switch does not touch them). This behaves the same on iPhone and Android: volume and fades work on iOS, which ignores
+   audio.volume; the countdown slowdown is a smooth ramp of the playback rate (changing an <audio> element's rate dozens
+   of times makes it stutter on phones); and nothing has to stream from the network in the middle of a fight.
+   Without Web Audio, or if decoding fails, plain <audio> elements play the tracks, without the slowdown. */
+const Tracks={ac:null,buf:{},raw:{},wait:{},bad:false,
+  ctx(){if(!this.ac&&!this.bad){try{const C=window.AudioContext||window.webkitAudioContext;this.ac=C?new C():null;if(!this.ac)this.bad=true}catch(e){this.bad=true}}return this.ac},
+  load(n){
+    if(this.buf[n]) return Promise.resolve(this.buf[n]);
+    if(this.wait[n]) return this.wait[n];
+    const ac=this.ctx(); if(!ac) return Promise.resolve(null);
+    const bytes=this.raw[n]?Promise.resolve(this.raw[n]):fetch(n).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(ab=>(this.raw[n]=ab));
+    return this.wait[n]=bytes.then(ab=>new Promise((res,rej)=>{try{const pr=ac.decodeAudioData(ab.slice(0),res,rej);if(pr&&pr.catch)pr.catch(()=>{})}catch(e){rej(e)}}))
+      .then(b=>{this.wait[n]=null;this.buf[n]=b;return b}).catch(()=>{this.wait[n]=null;return null});
+  },
+  free(n){delete this.buf[n]} // the compressed bytes stay, so decoding again later needs no download
 };
-/* boss theme: Revenge (Boss Battle) by Insydnis, CC-BY 3.0, see MUSIC_LICENSE.txt
-   iOS ignores audio.volume, so the fade-out is timed by our own value fv: the cozy track always comes back */
-const BossMus={el:null,missing:false,want:false,fading:false,fv:1,unlocked:false,trying:false,
-  init(){if(this.el)return;const a=new Audio();a.loop=true;a.preload='auto';a.onerror=()=>{this.missing=true};a.src='boss.mp3';this.el=a},
-  // play it once silently inside a tap, so phones allow it to start later without one; retried on later taps until it works
-  unlock(){const a=this.el;if(!a||this.missing||this.unlocked||this.trying||this.want)return;this.trying=true;a.muted=true;
-    const back=ok=>{this.trying=false;if(!this.want){a.pause();try{a.currentTime=0}catch(e){}}a.muted=false;if(ok)this.unlocked=true};
-    let pr;try{pr=a.play()}catch(e){back(false);return}if(pr&&pr.then)pr.then(()=>back(true)).catch(()=>back(false));else back(true)},
+const Mus={on:true,focus:true,started:false,dt:0,pos:0,src:null,g:null,el:null,html:false,
+  // called on every tap: creates and unlocks the audio context inside the gesture (iOS requires that) and starts loading
+  start(){
+    const ac=Tracks.ctx();
+    if(!this.started){this.started=true;
+      try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){} // music plays as before, even with the silent switch on
+      if(ac) Tracks.load('music.mp3').then(b=>{if(!b)this.useHtml();this.sync()}); else this.useHtml();
+    }
+    // a silent blip inside the tap wakes the context on iPhone; repeated on later taps until it is running
+    if(ac&&ac.state!=='running'){try{const s=ac.createBufferSource();s.buffer=ac.createBuffer(1,1,22050);s.connect(ac.destination);s.start(0)}catch(e){}}
+    this.sync(); BossMus.sync();
+  },
+  run(){return !hidden&&!adBusy&&this.focus},
+  // the music context sleeps while the game is hidden, an ad plays or the window lost focus, and wakes with the game
+  ctxSync(){const ac=Tracks.ac;if(!ac||!this.started)return;const r=this.run();
+    if(r&&ac.state!=='running'){const p=ac.resume();if(p&&p.catch)p.catch(()=>{})}
+    else if(!r&&ac.state==='running'){const p=ac.suspend();if(p&&p.catch)p.catch(()=>{})}},
+  set(on){this.on=on;this.sync();BossMus.sync()},
+  level(){return .35*(1-.5*this.dt)},
+  sync(){
+    this.ctxSync();
+    const want=this.on&&this.started&&!BossMus.busy();
+    if(this.html){const a=this.el;if(!a)return;const w=want&&this.run();
+      if(w&&a.paused){const p=a.play();if(p&&p.catch)p.catch(()=>{})}else if(!w&&!a.paused)a.pause();return}
+    const ac=Tracks.ac,b=Tracks.buf['music.mp3']; if(!ac||!b) return;
+    if(want&&!this.src){ // start again where it stopped, fading in
+      const s=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime;s.buffer=b;s.loop=true;s.playbackRate.value=1-.3*this.dt;
+      g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(this.level(),t+1.4);s.connect(g);g.connect(ac.destination);
+      s.start(0,this.pos%b.duration);this.src=s;this.g=g;
+    } else if(!want&&this.src) this.stopSrc(.25);
+  },
+  stopSrc(fade){const ac=Tracks.ac,s=this.src,g=this.g;this.src=null;this.g=null;if(!s)return;const t=ac.currentTime;
+    try{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(.0001,t+fade);s.stop(t+fade+.05)}catch(e){try{s.stop()}catch(_){}}},
+  // where in the cozy track we are, so it carries on from the same place after the boss
+  tick(dt){if(this.src&&Tracks.ac.state==='running')this.pos+=dt*(1-.3*this.dt)},
+  // the cozy track slows down and sags in pitch as the monster gets close (x: 0..1): one smooth ramp, no stutter
+  detune(x){if(Math.abs(x-this.dt)<.004&&!(x===0&&this.dt!==0))return;this.dt=x;
+    if(this.src){const t=Tracks.ac.currentTime;this.src.playbackRate.setTargetAtTime(1-.3*x,t,.3);this.g.gain.setTargetAtTime(this.level(),t,.3)}
+    else if(this.html&&this.el){try{this.el.volume=this.level()}catch(e){}}},
+  useHtml(){if(this.html)return;this.html=true;const a=new Audio('music.mp3');a.loop=true;a.preload='auto';try{a.volume=.35}catch(e){}this.el=a;
+    const bb=new Audio('boss.mp3');bb.loop=true;bb.preload='auto';try{bb.volume=.45}catch(e){}BossMus.el=bb}
+};
+const BossMus={want:false,fading:false,fl:0,src:null,g:null,el:null,
   busy(){return this.want||this.fading},
-  sync(){const a=this.el;if(!a||this.missing)return;const on=this.busy()&&Mus.on&&!hidden&&!adBusy&&Mus.focus;
-    if(on&&a.paused){const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{})}else if(!on&&!a.paused)a.pause()},
-  begin(){this.want=true;this.fading=false;this.fv=1;if(this.el&&!this.missing){try{this.el.currentTime=0}catch(e){}this.el.muted=false;try{this.el.volume=.45}catch(e){}}this.sync();Mus.sync()},
-  stop(){if(!this.want)return;this.want=false;this.fading=!!(this.el&&!this.missing&&!this.el.paused);this.sync();Mus.sync()},
-  tick(dt){if(!this.fading)return;const a=this.el;this.fv=Math.max(0,this.fv-dt/1.6);try{a.volume=.45*this.fv}catch(e){}
-    if(this.fv<=0){this.fading=false;a.pause();Mus.sync()}},
-  halt(){this.want=false;this.fading=false;if(this.el&&!this.el.paused)this.el.pause();Mus.sync()}
+  // decoded 20 s before each visit and released after it, to keep memory low on weak phones
+  prepare(){if(Mus.started&&!Mus.html)Tracks.load('boss.mp3')},
+  sync(){
+    Mus.ctxSync();
+    const want=this.want&&Mus.on&&Mus.started;
+    if(Mus.html){const a=this.el;if(!a)return;const w=(want||this.fading)&&Mus.run();
+      if(w&&a.paused){const p=a.play();if(p&&p.catch)p.catch(()=>{})}else if(!w&&!a.paused)a.pause();return}
+    const ac=Tracks.ac,b=Tracks.buf['boss.mp3']; if(!ac) return;
+    if(want&&!this.src&&b){const s=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime;s.buffer=b;s.loop=true;
+      g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.45,t+.12);s.connect(g);g.connect(ac.destination);s.start(0,0);this.src=s;this.g=g}
+    else if(!want&&!this.fading&&this.src) this.cut(.2);
+  },
+  begin(){this.want=true;this.fading=false;
+    if(this.src) this.cut(.05);
+    if(Mus.html&&this.el){try{this.el.currentTime=0}catch(e){}}
+    else if(!Tracks.buf['boss.mp3']) Tracks.load('boss.mp3').then(()=>this.sync());
+    this.sync();Mus.sync()},
+  cut(fade){const ac=Tracks.ac,s=this.src,g=this.g;this.src=null;this.g=null;if(!s)return;const t=ac.currentTime;
+    try{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(.0001,t+fade);s.stop(t+fade+.05)}catch(e){try{s.stop()}catch(_){}}},
+  // after a fight the theme fades out over 1.6 s, then the cozy track fades back in
+  stop(){if(!this.want)return;this.want=false;
+    if(this.src||(Mus.html&&this.el&&!this.el.paused)){this.fading=true;this.fl=1.6;if(this.src){const s=this.src;this.cut(1.6);this.src=null}}
+    this.sync();Mus.sync()},
+  tick(dt){if(!this.fading)return;this.fl-=dt;
+    if(Mus.html&&this.el){try{this.el.volume=Math.max(0,.45*this.fl/1.6)}catch(e){}}
+    if(this.fl<=0){this.fading=false;if(Mus.html&&this.el){this.el.pause();try{this.el.volume=.45}catch(e){}}Tracks.free('boss.mp3');Mus.sync()}},
+  halt(){this.want=false;this.fading=false;this.cut(.1);if(this.el&&!this.el.paused)this.el.pause();Mus.sync()}
 };
 
 /* ---------- canvas & layout ---------- */
@@ -1253,7 +1312,11 @@ const Boss={on:false,ph:'',t:0,hp:1,pitO:0,claws:[],str:0,jit:0,eyeForce:null,ti
     const l=Math.max(0,S.bossT),st=l>60?0:l>30?1:l>10?2:3;
     const sec=Math.ceil(l);let txt=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
     if(st===3)txt=txt.split('').map(ch=>Math.random()<.22?'▓░#Ж%¿'[Math.floor(Math.random()*6)]:ch).join('');
-    const room=by-Math.max(6,cs*.12)-4,sz=Math.max(11,Math.min(Math.max(15,cs*.2),room/1.7))*(st===2?1+.06*Math.sin(T*6):1),h=sz*1.7,w=sz*(txt.length>4?5:4.4),x=W/2-w/2+(st===3?(Math.random()-.5)*sz*.25:0),y=Math.max(2,room-h);
+    const room=by-Math.max(6,cs*.12)-4,sz=Math.max(11,Math.min(Math.max(15,cs*.2),room/1.7))*(st===2?1+.06*Math.sin(T*6):1),h=sz*1.7,y=Math.max(2,room-h);
+    cx.font='800 '+Math.round(sz)+'px system-ui,sans-serif';
+    // the pill fits the digits as drawn (bold, in whatever font the phone uses): eye, gap, digits, even padding at the end
+    const w=h*1.15+cx.measureText(Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')).width+h*.5;
+    const x=W/2-w/2+(st===3?(Math.random()-.5)*sz*.25:0);
     cx.fillStyle=st===0?'rgba(43,58,85,.72)':st===1?'rgba(40,18,60,.82)':st===2?'rgba(70,10,30,.88)':'rgba(25,0,10,.92)';path(cx,x,y,w,h,h/2);cx.fill();
     if(st>1){cx.strokeStyle=st===2?'rgba(255,80,110,.7)':'rgba(255,40,60,'+(.5+.5*Math.random())+')';cx.lineWidth=2;path(cx,x,y,w,h,h/2);cx.stroke()}
     drawEye(cx,x+h*.62,y+h/2,h*.3,st===0?.3:st===1?.55:st===2?.8:1,null,T);
@@ -1398,6 +1461,7 @@ function frame(now){
   }
   flushOffline(); adoptCloud();
   const dread=Boss.dread(); Mus.detune(Boss.on?0:dread);
+  if(!Boss.on&&S.bossT<20) BossMus.prepare();
   uiAcc+=dt; if(uiAcc>.1){uiAcc=0;updUi()}
   Tut.update(dt);
   draw(dt,now/1000);
