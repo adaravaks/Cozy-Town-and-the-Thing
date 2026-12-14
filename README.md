@@ -15,6 +15,12 @@ VK's developer mode sends the app's administrators to `/dev/`. Players always ge
 2. Open the game in VK with developer mode on and check it.
 3. Upload the same file to the root of the repository. Players get it within a few minutes.
 
-Saves must stay readable by every new version: players' progress is stored in VK and in their browser, not here.
+Saves must stay readable by every new version: players' progress is stored in VK and in their browser, not here. New save fields are only ever added, with defaults.
+
+## Shop and reminders
+
+- `server/index.js` is the game's server, one Yandex Cloud Function (Node.js 18 or newer, no dependencies). VK asks it about shop items and tells it about payments; it writes each paid order into the player's VK storage (key `paid`), keeps the list of players who turned reminders on, and sends one daily-gift reminder a day. Its settings are environment variables, described at the top of the file. No keys are kept in this repository.
+- `shop/` holds the pictures VK shows in the purchase window.
+- In `index.html`, `SHOP_LIVE` turns the shop on for players (the `/dev/` copy always has it, for test purchases), and `SERVER` is the function's address (reminders stay hidden without it).
 
 Music: see `MUSIC_LICENSE.txt` (Good Morning by Cakeflaps, CC0; Revenge (Boss Battle) by Insydnis, CC-BY 3.0).
