@@ -322,9 +322,9 @@ Object.assign(TX.ru,{
  nbT:'Следующее здание',nbB:'Получи «{b}» прямо сейчас. Или соедини два здания «{a}»: так оно достанется бесплатно.',nbB0:'Получи новое здание прямо сейчас. Или соедини два здания «{a}»: так оно достанется бесплатно.',nbNew:'новое здание',nbGo:'Получить за {v}',nbNo:'Не сейчас',
  nT:'Ночная смена',nNow:'Пока тебя нет, город копит доход до {h} ч, {p}% от обычного.',nUp:'До {h} ч, {p}%',nMax:'Смена работает в полную силу',nGot:'Ночная смена улучшена',
  tro:['Первая победа','3 победы','5 побед','10 побед','25 побед'],troB:'Побед над Нечто: {n}',
- dT:'Город вырос!',dB:'Телебашня построена! Можно основать новый квартал: поле начнётся заново, а доход навсегда станет +{p}%. Звёздочки, украшения, коллекция и трофеи останутся.',
- dGo:'Основать квартал',dLater:'Позже',dMenu:'Новый квартал',dDone:'{t}: доход +{p}% навсегда',distT:'Квартал {n}: {k} из {m}',
- themes:['Луг','Речная долина','Холмы','Снежный край','Осенний лес'],bonusS:' Кварталов: {n}, доход +{p}%.',
+ dT:'Город вырос!',dB:'Телебашня построена! Можно основать новый квартал: поле начнётся заново, а доход навсегда удвоится и станет ×{m}. Звёздочки, украшения, коллекция и трофеи останутся.',
+ dGo:'Основать квартал',dLater:'Позже',dMenu:'Новый квартал',dDone:'{t}: доход ×{m} навсегда',distT:'Квартал {n}: {k} из {m}',
+ themes:['Луг','Речная долина','Холмы','Снежный край','Осенний лес'],bonusS:' Кварталов: {n}, доход ×{m}.',
  fT:'Нравится городок?',fB:'Добавь игру в избранное, чтобы быстро её находить, или вынеси значок на экран телефона.',fFav:'В избранное',fHome:'На экран «Домой»',fNo:'Не сейчас',fOk:'Готово!',
  grpB:'Сообщество игры',grpTag:'подарок',grpGot:'Спасибо, что с нами! Подарок: посылка и мешок монет',
  stB:'Поделиться в истории',stGot:'Подарок за историю: посылка и мешок монет',stCap:'Мой городок',stCta:'Построй свой уютный городок!',stNo:'Историю сейчас не открыть',
@@ -345,9 +345,9 @@ Object.assign(TX.en,{
  nbT:'Next building',nbB:'Get the {b} right now. Or merge two {a}s: that way it is free.',nbB0:'Get a new building right now. Or merge two {a}s: that way it is free.',nbNew:'a new building',nbGo:'Get it for {v}',nbNo:'Not now',
  nT:'Night shift',nNow:'While you are away, the town keeps earning for up to {h} h at {p}% of the usual rate.',nUp:'Up to {h} h, {p}%',nMax:'The shift works at full strength',nGot:'Night shift upgraded',
  tro:['First win','3 wins','5 wins','10 wins','25 wins'],troB:'Wins over the Thing: {n}',
- dT:'Your town has grown!',dB:'The TV tower is built! You can found a new district: the field starts over, and your income becomes +{p}% for good. Stars, decorations, the collection and trophies stay.',
- dGo:'Found a district',dLater:'Later',dMenu:'New district',dDone:'{t}: income +{p}% for good',distT:'District {n}: {k} of {m}',
- themes:['Meadow','River valley','Hills','Snowland','Autumn wood'],bonusS:' Districts: {n}, income +{p}%.',
+ dT:'Your town has grown!',dB:'The TV tower is built! You can found a new district: the field starts over, and your income doubles for good, to ×{m}. Stars, decorations, the collection and trophies stay.',
+ dGo:'Found a district',dLater:'Later',dMenu:'New district',dDone:'{t}: income ×{m} for good',distT:'District {n}: {k} of {m}',
+ themes:['Meadow','River valley','Hills','Snowland','Autumn wood'],bonusS:' Districts: {n}, income ×{m}.',
  fT:'Enjoying the town?',fB:'Add the game to your favourites to find it fast, or put an icon on your phone’s home screen.',fFav:'Add to favourites',fHome:'Add to home screen',fNo:'Not now',fOk:'Done!',
  grpB:'Game community',grpTag:'gift',grpGot:'Thanks for joining! Your gift: a parcel and a bag of coins',
  stB:'Share to story',stGot:'A gift for your story: a parcel and a bag of coins',stCap:'My cozy town',stCta:'Build your own cozy town!',stNo:'The story can’t be opened right now',
@@ -379,16 +379,18 @@ const BOOST_ADD=180, BOOST_CAP=900, CRATE_EVERY=120, INTER_GAP=180, FEST_LEN=180
 // the night shift: how long the town keeps earning while you are away [hours, share of the usual income, price in stars]
 const NIGHT=[[8,.5,0],[10,.6,6],[12,.7,12],[16,.8,20],[24,1,35]];
 const offCap=()=>NIGHT[S.night][0]*3600, offRate=()=>Math.min(1,NIGHT[S.night][1]*(has(5)?1.2:1));
-// every district founded adds the base income once more, for good
-const DIST_BONUS=1;
-const mult=()=>(1+DIST_BONUS*S.dist)*(S.x2?2:1)*(has(7)?1.25:1);
+// every district founded doubles the income, for good: ×2 in the second, ×4 in the third, and so on
+const distMult=d=>Math.pow(2,d);
+const mult=()=>distMult(S.dist)*(S.x2?2:1)*(has(7)?1.25:1);
 // what a house costs right now (the flower bed takes 10% off)
 const houseCost=()=>Math.ceil(buildCost(S.spawn,S.bs)*(has(2)?.9:1));
 const crateEvery=()=>has(3)?90:CRATE_EVERY;
 
 function fmt(n){
   n=Math.floor(n); if(n<1000) return String(n);
-  const u=['','K','M','B','T','Qa','Qi']; let i=0; while(n>=1000&&i<u.length-1){n/=1000;i++}
+  // doubling districts make big numbers: past decillions, scientific notation keeps the label short
+  if(n>=1e36) return n.toExponential(2).replace('+','');
+  const u=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc']; let i=0; while(n>=1000&&i<u.length-1){n/=1000;i++}
   // only drop trailing zeros after the decimal point (850K must stay 850K)
   const v=n<10?n.toFixed(2):n<100?n.toFixed(1):String(Math.floor(n));
   return (v.indexOf('.')>=0?v.replace(/0+$/,'').replace(/\.$/,''):v)+u[i];
@@ -1404,7 +1406,7 @@ const Dist={
   show(){
     if(S.dmax<MAXT) return; const c=$('dCv').getContext('2d'), th=theme(S.dist+1); c.clearRect(0,0,240,240);
     c.fillStyle=th.p1; path(c,30,150,180,60,18); c.fill(); drawB(c,MAXT,120,192,190);
-    $('dT').textContent=t.dT; $('dB').textContent=t.dB.replace('{p}',Math.round(DIST_BONUS*(S.dist+1)*100)); $('dGo').textContent=t.dGo; $('dLater').textContent=t.dLater;
+    $('dT').textContent=t.dT; $('dB').textContent=t.dB.replace('{m}',distMult(S.dist+1)); $('dGo').textContent=t.dGo; $('dLater').textContent=t.dLater;
     ov('ovDist',1);
   },
   found(){
@@ -1413,7 +1415,7 @@ const Dist={
     anim.fill(0); Hearts.l=[]; Ord.keys=['','',''];
     for(const id of ['ovDist','ovWs','ovMenu']) ov(id,0);
     applyTheme(); layout(); renderSide(); if(S.seenHelp) Ord.fill(); for(const k in UI) delete UI[k]; updUi();
-    Snd.fanfare(); toast(t.dDone.replace('{t}',t.themes[S.dist%THEMES.length]).replace('{p}',Math.round(DIST_BONUS*S.dist*100))); save(true);
+    Snd.fanfare(); toast(t.dDone.replace('{t}',t.themes[S.dist%THEMES.length]).replace('{m}',distMult(S.dist))); save(true);
   }
 };
 
@@ -1581,7 +1583,7 @@ function sndLabel(){$('mSnd').textContent=t.snd+(S.sound?t.on:t.off);$('mMus').t
 let startMode=false, startGap=0, startHad=false;
 function startLabels(){if(!startMode)return;$('mT').textContent=t.title;$('mGo').textContent=t.play;$('mReset').style.display='none'}
 function openMenu(){
-  sndLabel(); $('mStats').textContent=t.stats.replace('{b}',t.names[S.maxT]).replace('{m}',S.merges)+(S.dist?t.bonusS.replace('{n}',S.dist+1).replace('{p}',Math.round(DIST_BONUS*S.dist*100)):'');
+  sndLabel(); $('mStats').textContent=t.stats.replace('{b}',t.names[S.maxT]).replace('{m}',S.merges)+(S.dist?t.bonusS.replace('{n}',S.dist+1).replace('{m}',distMult(S.dist)):'');
   startLabels(); menuRow(); Notif.label(); ov('ovMenu',1);
 }
 // what the second row of the menu offers: a new district once the TV tower stands, the community and stories inside VK
