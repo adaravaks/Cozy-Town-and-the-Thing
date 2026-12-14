@@ -42,7 +42,9 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 /* one row on every phone: three columns that share the width instead of wrapping */
 #bar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:6px calc(12px + var(--sar)) calc(12px + var(--sab)) calc(12px + var(--sal));flex:0 0 auto;width:100%;max-width:560px;margin:0 auto}
 #bar .btn{min-width:0;padding:8px 6px;font-size:clamp(13.5px,3.9vw,16px)}
-#bar .btn>span:first-child{max-width:100%;line-height:1.05;overflow-wrap:anywhere}
+/* labels stay on one line (VK moderators look for wrapped button text); the long ones shrink a little on narrow phones */
+#bar .btn>span:first-child,#bar .btn small{max-width:100%;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar .btn small{font-size:clamp(10.5px,3.1vw,12.5px)}
 .btn{position:relative;border:0;border-radius:16px;padding:8px 14px;min-height:56px;min-width:96px;font:inherit;font-weight:800;font-size:16px;color:#fff;background:#4f8fd8;box-shadow:0 4px 0 #2f66a8;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .btn small{font-size:12.5px;font-weight:700;opacity:.92;margin-top:3px;display:flex;align-items:center;gap:4px}
 .btn small .coin{width:13px;height:13px}
@@ -274,7 +276,7 @@ const qs=new URLSearchParams(location.search);
 
 /* ---------- texts ---------- */
 const TX={
-ru:{build:'Построить',sell:'Продать',up:'Стройка ур. ',upLater:'Улучшить стройку',later:'откроется позже',max:'максимум',boost:'×2 доход',ad:'реклама',per:'/с',
+ru:{build:'Построить',sell:'Продать',up:'Стройка ',upLater:'Стройка',later:'закрыто',upWhy:'Следующий уровень стройки откроется, когда в квартале появится здание выше',max:'максимум',boost:'×2 доход',ad:'реклама',per:'/с',
  noAd:'Реклама пока не готова, попробуй чуть позже',full:'Нет места. Соедини одинаковые дома или продай лишний',poor:'Не хватает монет',
  offT:'С возвращением!',offB:'Пока тебя не было {t}, город заработал',take:'Забрать',take3:'Забрать ×3',
  newT:'Новая постройка!',inc:'Доход: {v} в секунду',great:'Отлично',menu:'Меню',resume:'Продолжить',title:'Уютный городок... и Нечто',play:'Играть',snd:'Звуки: ',mus:'Музыка: ',coll:'Здания',collP:'Открыто {n} из {m}. Соединяй дома, чтобы открыть остальные.',close:'Закрыть',langB:'Язык: русский',cred:'Музыка: Good Morning, Cakeflaps @ You’re Perfect Studio (CC0). Тема босса: фрагмент Revenge (Boss Battle), Insydnis, OpenGameArt (CC-BY 3.0).',nextHint:'Соедини два здания уровня {k}, чтобы открыть следующее',lockHint:'Это здание пока не открыто',on:'вкл',off:'выкл',
@@ -291,7 +293,7 @@ ru:{build:'Построить',sell:'Продать',up:'Стройка ур. ',
  bWinT:'Нечто из недр повержено!',bWinB:'Все съеденные дома вернулись. В награду: {b} и мешок монет (+{c}).',bWinB2:'Все съеденные дома вернулись. В награду: мешок монет (+{c}).',
  bLoseT:'Нечто уползло обратно в недра…',bLoseB:'Оно утащило с собой домов: {n}. Взамен осталась посылка и мешок монет (+{c}).',bLoseB0:'Оно ушло ни с чем и оставило посылку и мешок монет (+{c}).',
  bOk:'Ура!',bOk2:'Ладно',bAdWin:'Монеты ×2',bAdLose:'Вернуть дома'},
-en:{build:'Build',sell:'Sell',up:'Builder lv. ',upLater:'Upgrade builder',later:'unlocks later',max:'max',boost:'×2 income',ad:'ad',per:'/s',
+en:{build:'Build',sell:'Sell',up:'Builder ',upLater:'Builder',later:'locked',upWhy:'The next builder level unlocks once this district has a better building',max:'max',boost:'×2 income',ad:'ad',per:'/s',
  noAd:'No ad is ready yet, try again soon',full:'No room. Merge matching houses or sell one',poor:'Not enough coins',
  offT:'Welcome back!',offB:'While you were away for {t}, your town earned',take:'Collect',take3:'Collect ×3',
  newT:'New building!',inc:'Income: {v} per second',great:'Great',menu:'Menu',resume:'Resume',title:'Cozy Town... and the Thing',play:'Play',snd:'Sounds: ',mus:'Music: ',coll:'Buildings',collP:'{n} of {m} unlocked. Merge houses to discover the rest.',close:'Close',langB:'Language: English',cred:'Music: Good Morning by Cakeflaps @ You’re Perfect Studio (CC0). Boss theme: excerpt of Revenge (Boss Battle) by Insydnis, OpenGameArt (CC-BY 3.0).',nextHint:'Merge two level {k} buildings to unlock the next one',lockHint:'Not discovered yet',on:'on',off:'off',
@@ -417,7 +419,7 @@ function boostLeft(){return Math.max(0,(S.boost-Date.now())/1000)}
 function festLeft(){return Math.max(0,(S.fest-Date.now())/1000)}
 function curRate(){return rate()*(festLeft()>0?3:boostLeft()>0?2:1)}
 function empties(){const e=[];S.grid.forEach((v,i)=>{if(v===0)e.push(i)});return e}
-function canUp(){return S.spawn<MAXT-3&&S.spawn<S.maxT-1}
+function canUp(){return S.spawn<MAXT-3&&S.spawn<S.dmax-1} // the builder can only go as far as this district has built
 // a loaded save keeps its format; only values that would break the game are repaired
 function sanitize(d){
   const s=Object.assign(fresh(),d), now=Date.now();
@@ -1522,7 +1524,7 @@ function gesture(){const ac=Snd.ctx();if(ac&&ac.state!=='running'&&Snd.on&&!adBu
 // buttons on cards do nothing while an ad is on its way, so a reward can't be collected twice
 const guard=f=>()=>{if(!adBusy)f()};
 $('btnBuild').onclick=()=>{if(!dragging&&!Boss.on&&!adBusy){idle=0;build()}};
-$('btnUp').onclick=()=>{idle=0;if(canUp()&&!Boss.on&&!adBusy)upgrade()};
+$('btnUp').onclick=()=>{idle=0;if(canUp()){if(!Boss.on&&!adBusy)upgrade()}else if(S.spawn<MAXT-3)toast(t.upWhy)};
 $('btnBoost').onclick=()=>{idle=0;if(!Boss.on)boostAd()};
 $('btnMenu').onclick=guard(()=>{if(ready&&!anyOv())openMenu()});
 function leaveStart(){
