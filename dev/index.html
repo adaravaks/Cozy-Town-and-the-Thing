@@ -1354,7 +1354,7 @@ const Shop={busy:false,
 };
 
 /* reminders about the daily gift: only for those who ask for them, told in advance what they get, turned off in the menu (VK rules 2.7) */
-const SERVER=''; // the game's server (a Yandex Cloud function); without it there are no reminders
+const SERVER='https://functions.yandexcloud.net/d4embcf19e1u1s4b7fot'; // the game's server (a Yandex Cloud function, see server/); without it there are no reminders
 const Notif={was:0,
   on(){return !!SERVER&&P.vk},
   ping(){if(!this.on()||!S.notif&&!this.was)return;this.was=S.notif;
