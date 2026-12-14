@@ -1619,7 +1619,7 @@ function adoptCloud(){
 }
 
 /* ---------- the Thing Below: a secret boss ---------- */
-const BOSS_FIRST=180, BOSS_STEP=60, BOSS_MAX=480, BOSS_DUR=60, BOSS_EAT_MAX=6, CRACK_START=20, CRACK_END=4, CRACK_N=8;
+const BOSS_FIRST=180, BOSS_STEP=60, BOSS_MAX=300, BOSS_DUR=60, BOSS_EAT_MAX=6, CRACK_START=20, CRACK_END=4, CRACK_N=8;
 // how long it takes to tear the ground and climb out, to sink back when time runs out, and to collapse when beaten
 const RISE=3.6, TEAR=.85, LEAVE=3.0, DIE=2.7;
 // minutes of play until the next visit: 3 before the first, then one more after each fight (4, 5, 6, 7), then every 8
@@ -1919,7 +1919,7 @@ const Boss={on:false,ph:'',t:0,hp:1,pitO:0,claws:[],str:0,jit:0,eyeForce:null,ti
   restore(){ // a fight cut short by closing the game: give the houses back and let it come again soon
     const was=Array.isArray(S.bossEat);
     if(was&&S.bossEat.length){S.bossEat.forEach(b=>{if(b&&b.k>0&&b.k<=MAXT)this.place(b.k,b.i)})}
-    S.bossEat=null; if(!(S.bossT>15)) S.bossT=15; if(S.bossT>bossGap(S.bossN)) S.bossT=bossGap(S.bossN); // older saves counted 8 minutes every time
+    S.bossEat=null; if(!(S.bossT>15)) S.bossT=15; if(S.bossT>bossGap(S.bossN)) S.bossT=bossGap(S.bossN); // older saves counted up to 8 minutes; the wait now tops out at 5
     this.on=false;this.ph='';this.tens=[];this.claws=[];this.eaten=[];this.pitO=0;this.rise=0;this.mendPh=null;this.ck=null;
   },
   draw(dt,T){

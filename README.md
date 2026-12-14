@@ -1,6 +1,6 @@
 # Уютный городок... и Нечто
 
-HTML5 merge game for VK Games: build a cozy town, merge matching houses, and fight off the Thing that crawls out of the ground (first after 3 minutes of play, then a minute later each time, up to every 8 minutes).
+HTML5 merge game for VK Games: build a cozy town, merge matching houses, and fight off the Thing that crawls out of the ground (first after 3 minutes of play, then a minute later each time, up to every 5 minutes).
 
 The game is a single `index.html` with no build step. GitHub Pages serves this repository as it is:
 
