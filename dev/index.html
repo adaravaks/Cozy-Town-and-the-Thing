@@ -330,7 +330,7 @@ Object.assign(TX.ru,{
  stB:'Поделиться в истории',stGot:'Подарок за историю: посылка и мешок монет',stCap:'Мой городок',stCta:'Построй свой уютный городок!',stNo:'Историю сейчас не открыть',
  bLv:'ур. {n}',bHow2:'Новое: у Нечто появились обманные глаза с жёлтым ободком. Их не трогай!',bHow4:'Новое: Нечто умеет нырять в недра. Пока оно внизу, бить бесполезно',bHow6:'Новое: щупалец стало больше. Спасай дома!',
  bFake:'Обманный глаз! Нечто подлечилось',bStars:' И ещё +{s} ⭐.',
- shopT:'Магазин',shopB:'Покупки за голоса ВКонтакте. Без них в игре ничего не закрыто.',shopN:{starter:'Стартовый набор',x2:'×2 доход навсегда',test1:'Тестовая покупка'},shopD:{test1:'Проверка оплаты: Хижина на поле',starter:'+1 уровень стройки, 2 посылки и 10 ⭐',x2:'Город всегда приносит вдвое больше монет',set:'Украшение для лужайки. '},shopOk:'Спасибо за покупку!',
+ shopT:'Магазин',shopB:'Покупки за голоса ВКонтакте. Без них в игре ничего не закрыто.',shopN:{starter:'Стартовый набор',x2:'×2 доход навсегда'},shopD:{starter:'+1 уровень стройки, 2 посылки и 10 ⭐',x2:'Город всегда приносит вдвое больше монет',set:'Украшение для лужайки. '},shopOk:'Спасибо за покупку!',
  ntB:'Напоминания: ',ntN:'Раз в день напомним о подарке дня, если ты его ещё не забрал. Выключить можно здесь же.',ntAsk:'🔔 Напоминать о подарке',ntOn:'Буду напоминать раз в день',ntNo:'Напоминания сейчас не включить'
 });
 Object.assign(TX.en,{
@@ -353,7 +353,7 @@ Object.assign(TX.en,{
  stB:'Share to story',stGot:'A gift for your story: a parcel and a bag of coins',stCap:'My cozy town',stCta:'Build your own cozy town!',stNo:'The story can’t be opened right now',
  bLv:'lv. {n}',bHow2:'New: the Thing has fake eyes with a yellow rim. Don’t touch them!',bHow4:'New: the Thing can dive into the depths. While it is down there, hits do nothing',bHow6:'New: more tentacles. Save your houses!',
  bFake:'A fake eye! The Thing healed a little',bStars:' And +{s} ⭐.',
- shopT:'Shop',shopB:'Purchases for VK votes. Nothing in the game is locked without them.',shopN:{starter:'Starter pack',x2:'×2 income for good',test1:'Test purchase'},shopD:{test1:'Payment check: a Hut on the field',starter:'+1 builder level, 2 parcels and 10 ⭐',x2:'Your town always earns twice the coins',set:'A decoration for the lawn. '},shopOk:'Thank you for your purchase!',
+ shopT:'Shop',shopB:'Purchases for VK votes. Nothing in the game is locked without them.',shopN:{starter:'Starter pack',x2:'×2 income for good'},shopD:{starter:'+1 builder level, 2 parcels and 10 ⭐',x2:'Your town always earns twice the coins',set:'A decoration for the lawn. '},shopOk:'Thank you for your purchase!',
  ntB:'Reminders: ',ntN:'Once a day we remind you of the daily gift if you have not taken it yet. You can turn this off right here.',ntAsk:'🔔 Remind me of the gift',ntOn:'I will remind you once a day',ntNo:'Reminders can’t be turned on right now'
 });
 TX.ru.helpL.splice(4,0,'Выполняй заказы жителей и получай звёздочки на украшения и улучшения.','Над домами появляются сердечки: нажми на сердечко, чтобы собрать монеты.');
@@ -1293,15 +1293,14 @@ const TRO=[1,3,5,10,25];
    the server writes the order into the player's VK storage, so it arrives even if the game was closed while paying.
    No purchase window on iPhone and iPad (VK has none there). */
 const IOS=/iphone|ipad/i.test(qs.get('vk_platform')||'');
-const SHOP_LIVE=false; // on once VK payments are set up; the /dev/ copy has it on for test purchases
-// TEMPORARY test1: a 1-vote purchase for checking real payments, shown only in the /dev/ copy; remove after the check
-const SHOP=[{id:'test1',p:1,k:2,dev:1},{id:'starter',p:15},{id:'x2',p:39},{id:'set_winter',p:15,d:8},{id:'set_autumn',p:15,d:9},{id:'set_thing',p:25,d:10}];
+const SHOP_LIVE=true; // VK payments are set up and checked with a real purchase
+const SHOP=[{id:'starter',p:15},{id:'x2',p:39},{id:'set_winter',p:15,d:8},{id:'set_autumn',p:15,d:9},{id:'set_thing',p:25,d:10}];
 // the next building of the collection, b2..b11 (never the TV tower: a new district is always earned by playing)
 const nbPrice=k=>k<=5?5:k<=8?10:k<=10?15:25;
 const votes=n=>lang==='ru'?n+' '+(n%10===1&&n%100!==11?'голос':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'голоса':'голосов'):n+' vote'+(n===1?'':'s');
 const Shop={busy:false,
   on(){return (SHOP_LIVE||DEV_COPY)&&P.vk&&!IOS},
-  item(id){if(id==='test1'&&!DEV_COPY)return null;const m=/^b(\d+)$/.exec(id);if(m){const k=+m[1];return k>=2&&k<MAXT?{id,p:nbPrice(k),k}:null}return SHOP.find(x=>x.id===id)},
+  item(id){const m=/^b(\d+)$/.exec(id);if(m){const k=+m[1];return k>=2&&k<MAXT?{id,p:nbPrice(k),k}:null}return SHOP.find(x=>x.id===id)},
   owned(id){const it=this.item(id);return !it?true:it.k?false:id==='x2'?!!S.x2:id==='starter'?!!S.starter:has(it.d)},
   label(id){const it=this.item(id);return it?votes(it.p):''},
   buy(id){
@@ -1345,7 +1344,7 @@ const Shop={busy:false,
     const on=this.on(); for(const id of ['wShT','wShB','wSh']) $(id).style.display=on?'':'none'; if(!on) return;
     $('wShT').textContent=t.shopT; $('wShB').textContent=t.shopB; const g=$('wSh'); g.innerHTML='';
     // a look once bought lives with the decorations (where it is switched on and off); the starter pack is sold once
-    for(const it of SHOP){const own=this.owned(it.id); if(own&&(it.id==='starter'||it.d!==undefined)) continue; if(it.dev&&!DEV_COPY) continue;
+    for(const it of SHOP){const own=this.owned(it.id); if(own&&(it.id==='starter'||it.d!==undefined)) continue;
       const el=document.createElement('div'); el.className='dt'+(own?' own':'');
       const c=document.createElement('canvas'); c.width=c.height=112; this.icon(c,it.id); el.appendChild(c);
       const n=document.createElement('span'); n.textContent=it.d!==undefined?t.lookN[it.d-8]:t.shopN[it.id]; el.appendChild(n);
